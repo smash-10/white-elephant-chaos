@@ -48,6 +48,7 @@ import {
   playChaosSiren,
   playBuzzer,
   speakRoast,
+  stopSpeech,
 } from './sound.js';
 
 import { burstConfetti } from './confetti.js';
@@ -1078,6 +1079,14 @@ function init() {
 
   $('setup-tts-toggle').addEventListener('click', () => {
     setupRules.ttsEnabled = !setupRules.ttsEnabled;
+    if (setupRules.ttsEnabled) {
+      const sample = setupRules.tone === 'pg'
+        ? "Voice announcer is on! Let's play White Elephant!"
+        : "Voice is on! Try not to ruin any friendships tonight.";
+      speakRoast(sample, true);
+    } else {
+      stopSpeech();
+    }
     renderSetup();
   });
 
@@ -1124,6 +1133,11 @@ function init() {
 
   $('btn-toggle-tts').addEventListener('click', () => {
     state.rules.ttsEnabled = !state.rules.ttsEnabled;
+    if (state.rules.ttsEnabled) {
+      speakRoast("Voice is on.", true);
+    } else {
+      stopSpeech();
+    }
     saveState(state);
     renderGame();
   });

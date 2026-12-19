@@ -164,17 +164,127 @@ export function playBuzzer(enabled = true) {
   } catch { /* ignore */ }
 }
 
+let cachedVoices = [];
+let preferredVoice = null;
+
+const ROBOTIC_VOICE_RE = /\b(espeak|festival|flite|compact|zarvox|boing|bells|fred|albert|bad news|bahh|bubbles|cellos|deranged|good news|hysterical|pipe organ|princess|ralph|trinoids|whisper|wobble|organ|superstar|jester)\b/i;
+
+function scoreVoice(voice) {
+  if (!voice || !voice.name) return -999;
+  const lang = (voice.lang || '').toLowerCase();
+  const name = voice.name;
+
+  if (!lang.startsWith('en')) return -500;
+  if (ROBOTIC_VOICE_RE.test(name)) return -200;
+
+  let score = 0;
+
+  // Strongly prefer modern neural/natural/enhanced voices
+  if (/\b(natural|neural|online)\b/i.test(name)) score += 60;
+  if (/\b(premium|enhanced|siri|studio|wavenet|multilingual)\b/i.test(name)) score += 45;
+  if (/google us english/i.test(name)) score += 42;
+  if (/google uk english (female|male)/i.test(name)) score += 38;
+  if (/\b(ava|allison|samantha|zoe|evan|nathan|karen|moira|tessa|daniel|serena|nicky|aria|jenny|guy|ryan|sonia|libby|emma|brian|andrew|christopher)\b/i.test(name)) {
+    score += 32;
+  }
+
+  // Prefer US English slightly, then other English locales
+  if (lang === 'en-us' || lang === 'en_us') score += 15;
+  else if (lang === 'en-gb' || lang === 'en_gb') score += 10;
+  else if (lang === 'en-au' || lang === 'en_au' || lang === 'en-ca' || lang === 'en_ca') score += 8;
+
+  // Prefer localService=false on Chrome/Edge (usually higher quality cloud neural voices)
+  if (voice.localService === false) score += 12;
+  if (voice.default) score += 3;
+
+  return score;
+}
+
+function refreshVoices() {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    cachedVoices = window.speechSynthesis.getVoices() || [];
+    if (cachedVoices.length === 0) return;
+    const ranked = [...cachedVoices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    preferredVoice = scoreVoice(ranked[0]) > -100 ? ranked[0] : null;
+  } catch { /* ignore */ }
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  refreshVoices();
+  try {
+    window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+  } catch {
+    window.speechSynthesis.onvoiceschanged = refreshVoices;
+  }
+}
+
+export function sanitizeForSpeech(text) {
+  if (!text) return '';
+  let s = String(text);
+
+  // Convert meaningful symbols into natural spoken words
+  s = s
+    .replace(/\s*[↔⇄]\s*/g, ' for ')
+    .replace(/\s*&\s*/g, ' and ')
+    .replace(/#(\d+)/g, 'number $1')
+    .replace(/\b(\d+)\s*\/\s*(\d+)\b/g, '$1 out of $2')
+    .replace(/\b(\d+)x\b/gi, '$1 times')
+    .replace(/NSFW-ish/gi, 'spicy')
+    .replace(/\s*[—–]\s*/g, ', ');
+
+  // Strip ALL emojis, variation selectors, ZWJ, skin tones, and keycaps
+  try {
+    s = s.replace(/\p{Extended_Pictographic}/gu, ' ');
+  } catch {
+    s = s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ');
+  }
+  s = s.replace(/[\uFE0E\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}]/gu, ' ');
+
+  // Strip arrows, bullets, stars, geometric shapes, dingbats, and stray punctuation symbols
+  s = s
+    .replace(/[\u2190-\u21FF\u27F0-\u27FF\u2900-\u297F\u2B00-\u2BFF]/g, ' ') // arrows
+    .replace(/[\u2022\u2023\u25AA-\u25FF\u2600-\u27BF]/g, ' ') // bullets, shapes, dingbats
+    .replace(/[|~^*_`<>[\]{}\\/+=@#]/g, ' ');
+
+  // Clean up spacing and repeated punctuation for smoother conversational cadence
+  s = s
+    .replace(/\s+([,.;!?])/g, '$1')
+    .replace(/([,.;!?]){2,}/g, '$1')
+    .replace(/,\s*,+/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return s;
+}
+
+export function stopSpeech() {
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch { /* ignore */ }
+}
+
 export function speakRoast(text, enabled = false) {
   if (!enabled || !text) return;
   try {
     if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const cleaned = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+    if (!preferredVoice) refreshVoices();
+    const cleaned = sanitizeForSpeech(text);
     if (!cleaned) return;
+
+    window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(cleaned);
-    utter.rate = 1.04;
+    if (preferredVoice) {
+      utter.voice = preferredVoice;
+      utter.lang = preferredVoice.lang;
+    } else {
+      utter.lang = 'en-US';
+    }
+    utter.rate = 0.96;
     utter.pitch = 1.0;
-    utter.volume = 0.95;
+    utter.volume = 1.0;
     window.speechSynthesis.speak(utter);
   } catch { /* ignore */ }
 }
