@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>White Elephant Chaos — Holiday Party TV Edition</title>
+  <meta name="description" content="A fast, unhinged, TV-ready White Elephant gift exchange app with mystery slot-machine draws, pure-mechanic chaos twists, sound effects, live roast ticker, and end-of-game awards." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎁</text></svg>" />
+</head>
+<body>
+  <div class="noise-layer" aria-hidden="true"></div>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Dramatic full-width event banner (Steals, Freezes, Chaos) -->
+  <div id="event-banner" class="event-banner hidden" role="status" aria-live="assertive">
+    <div class="event-banner-inner">
+      <div id="event-banner-kicker" class="event-banner-kicker">STEAL ALERT</div>
+      <div id="event-banner-title" class="event-banner-title"></div>
+      <div id="event-banner-sub" class="event-banner-sub"></div>
+    </div>
+  </div>
+
+  <!-- ================= SETUP VIEW ================= -->
+  <main id="view-setup" class="view view-setup">
+    <header class="setup-header">
+      <div class="brand-mark" aria-hidden="true">🎁</div>
+      <div class="brand-text">
+        <h1 class="setup-title">White Elephant Chaos</h1>
+        <p class="setup-subtitle">TV-castable gift exchange built for ruthless steals, dramatic draws, and holiday regrets.</p>
+      </div>
+    </header>
+
+    <section class="setup-grid" aria-label="Game setup">
+      <!-- Players panel -->
+      <div class="panel panel-players">
+        <div class="panel-head">
+          <div>
+            <h2>The Victims</h2>
+            <p class="panel-hint">Type names one by one, or paste a comma/newline list.</p>
+          </div>
+          <div class="player-count-badge"><span id="setup-player-count">0</span> ready</div>
+        </div>
+
+        <form id="add-player-form" class="add-player-row" autocomplete="off">
+          <label for="player-name-input" class="sr-only">Player name or comma-separated list</label>
+          <input
+            id="player-name-input"
+            type="text"
+            placeholder="Add a friend (or paste: Alex, Sam, Jordan…)"
+            maxlength="240"
+          />
+          <button id="add-player-btn" type="submit" class="btn btn-gold">Add</button>
+        </form>
+
+        <div class="quick-actions-row">
+          <button id="load-sample-btn" type="button" class="btn btn-ghost btn-sm">Load Sample Squad</button>
+          <button id="clear-players-btn" type="button" class="btn btn-ghost btn-sm">Clear All</button>
+        </div>
+
+        <ul id="setup-player-list" class="player-chip-list" aria-label="Added players"></ul>
+        <p id="setup-player-empty" class="empty-hint">Add at least 3 friends to unleash the holiday carnage.</p>
+      </div>
+
+      <!-- Rules panel -->
+      <div class="panel panel-rules">
+        <div class="panel-head">
+          <div>
+            <h2>House Rules</h2>
+            <p class="panel-hint">Classic defaults locked in. Tweak whatever you want.</p>
+          </div>
+        </div>
+
+        <div class="rules-list">
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Steals to Freeze a Gift</div>
+              <div class="rule-desc">Locks permanently once it hits this count.</div>
+            </div>
+            <div class="segmented" id="rule-max-steals" role="group" aria-label="Max steals to freeze">
+              <button type="button" data-value="2">2</button>
+              <button type="button" data-value="3" class="active">3</button>
+              <button type="button" data-value="4">4</button>
+              <button type="button" data-value="0">∞</button>
+            </div>
+          </div>
+
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Immediate Steal-Back</div>
+              <div class="rule-desc">Stop two idiots from ping-ponging one gift forever.</div>
+            </div>
+            <div class="segmented" id="rule-steal-back" role="group" aria-label="Immediate steal-back">
+              <button type="button" data-value="true" class="active">Blocked</button>
+              <button type="button" data-value="false">Allowed</button>
+            </div>
+          </div>
+
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Player #1 Final Steal</div>
+              <div class="rule-desc">First player drawn gets the ultimate buzzer swap.</div>
+            </div>
+            <div class="segmented" id="rule-final-steal" role="group" aria-label="Player 1 final steal">
+              <button type="button" data-value="true" class="active">On</button>
+              <button type="button" data-value="false">Off</button>
+            </div>
+          </div>
+
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Shot Clock</div>
+              <div class="rule-desc">Optional panic timer for indecisive slowpokes.</div>
+            </div>
+            <div class="segmented" id="rule-shot-clock" role="group" aria-label="Shot clock">
+              <button type="button" data-value="0" class="active">Off</button>
+              <button type="button" data-value="30">30s</button>
+              <button type="button" data-value="60">60s</button>
+            </div>
+          </div>
+
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Chaos Twists Mode</div>
+              <div class="rule-desc">Random game-mechanic curveballs (~25% of turns).</div>
+            </div>
+            <div class="segmented" id="rule-chaos-mode" role="group" aria-label="Chaos twists mode">
+              <button type="button" data-value="true" class="active">On</button>
+              <button type="button" data-value="false">Off</button>
+            </div>
+          </div>
+
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Comedy Tone</div>
+              <div class="rule-desc">Roasts, steal callouts, ticker, and award titles.</div>
+            </div>
+            <div class="segmented" id="rule-tone" role="group" aria-label="Comedy tone">
+              <button type="button" data-value="unhinged" class="active">🔥 Unhinged</button>
+              <button type="button" data-value="pg">🎄 Grandma Safe</button>
+            </div>
+          </div>
+
+          <div class="rule-row">
+            <div class="rule-info">
+              <div class="rule-name">Audio &amp; Voice</div>
+              <div class="rule-desc">Built-in SFX + optional TTS roast announcer.</div>
+            </div>
+            <div class="audio-toggles">
+              <button type="button" id="setup-sfx-toggle" class="chip-toggle active">🔊 SFX On</button>
+              <button type="button" id="setup-tts-toggle" class="chip-toggle">🗣️ Voice Off</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-cta-row">
+          <button id="resume-game-btn" type="button" class="btn btn-ghost hidden">Resume Saved Party</button>
+          <button id="start-game-btn" type="button" class="btn btn-crimson btn-lg" disabled>
+            Start the Carnage →
+          </button>
+        </div>
+        <p id="setup-error" class="inline-error" role="alert"></p>
+      </div>
+    </section>
+
+    <footer class="setup-footer">
+      <span>Tip: Press <kbd>F</kbd> for TV fullscreen</span>
+      <span>•</span>
+      <span>Saved locally in your browser — no login, no cloud</span>
+    </footer>
+  </main>
+
+  <!-- ================= LIVE GAME VIEW ================= -->
+  <div id="view-game" class="view view-game hidden">
+    <!-- Top broadcast bar -->
+    <header class="broadcast-bar">
+      <div class="broadcast-left">
+        <div class="mini-brand">🎁 <span>White Elephant Chaos</span></div>
+        <div class="progress-stats" aria-live="polite">
+          <span class="stat-pill"><strong id="stat-drawn">0</strong>/<strong id="stat-total">0</strong> drawn</span>
+          <span class="stat-pill"><strong id="stat-gifts">0</strong> open</span>
+          <span class="stat-pill"><strong id="stat-steals">0</strong> steals</span>
+        </div>
+      </div>
+      <div class="broadcast-controls">
+        <button id="btn-trigger-chaos" type="button" class="btn btn-gold btn-sm" title="Trigger a Chaos Twist">⚡ Chaos</button>
+        <button id="btn-add-latecomer" type="button" class="btn btn-ghost btn-sm" title="Add a late friend">+ Latecomer</button>
+        <button id="btn-undo" type="button" class="btn btn-ghost btn-sm" title="Undo last action" disabled>↩ Undo</button>
+        <button id="btn-toggle-sfx" type="button" class="btn btn-ghost btn-sm icon-btn" title="Toggle sound effects">🔊</button>
+        <button id="btn-toggle-tts" type="button" class="btn btn-ghost btn-sm icon-btn" title="Toggle TTS voice announcer">🗣️</button>
+        <button id="btn-fullscreen" type="button" class="btn btn-ghost btn-sm icon-btn" title="Toggle fullscreen (F)">⛶</button>
+        <button id="btn-reset-game" type="button" class="btn btn-ghost btn-sm icon-btn" title="Setup / Reset">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Shot clock strip (shown when enabled & active player turn) -->
+    <div id="shot-clock-bar" class="shot-clock-bar hidden" aria-live="polite">
+      <div class="shot-clock-track">
+        <div id="shot-clock-fill" class="shot-clock-fill"></div>
+      </div>
+      <span id="shot-clock-label" class="shot-clock-label">60s</span>
+      <button id="shot-clock-pause-btn" type="button" class="btn btn-ghost btn-xs">Pause</button>
+    </div>
+
+    <!-- Active Turn Spotlight Stage -->
+    <section id="turn-stage" class="turn-stage" aria-live="polite">
+      <!-- Filled dynamically by app.js based on phase -->
+    </section>
+
+    <!-- Main Gift Board -->
+    <section class="board-section" aria-label="Unwrapped gifts">
+      <div class="board-head">
+        <h2>The Loot Table</h2>
+        <div id="board-legend" class="board-legend">
+          <span class="legend-item">🔥 Hot</span>
+          <span class="legend-item frost">🧊 Frozen</span>
+          <span class="legend-item frost">🛡️ Shielded</span>
+          <span class="legend-item blocked">🚫 No Steal-Back</span>
+        </div>
+      </div>
+      <div id="gift-grid" class="gift-grid"></div>
+      <div id="gift-grid-empty" class="board-empty">
+        <div class="empty-gift-icon" aria-hidden="true">🎄</div>
+        <p>No gifts unwrapped yet. Somebody sack up and break the seal.</p>
+      </div>
+    </section>
+
+    <!-- Compact Player Queue Strip -->
+    <section class="queue-strip" aria-label="Waiting room players">
+      <div class="queue-label">Still in the hat (<span id="queue-count">0</span>):</div>
+      <div id="queue-chips" class="queue-chips"></div>
+    </section>
+
+    <!-- Live Breaking News Ticker -->
+    <footer class="ticker-bar" aria-label="Live party commentary ticker">
+      <div class="ticker-badge">BREAKING</div>
+      <div class="ticker-window">
+        <div id="ticker-track" class="ticker-track"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= AWARDS VIEW ================= -->
+  <main id="view-awards" class="view view-awards hidden">
+    <header class="awards-header">
+      <div class="awards-kicker">IT'S OVER. NOBODY CALL THE COPS.</div>
+      <h1 class="awards-title">Roast &amp; Awards Ceremony</h1>
+      <p id="awards-subtitle" class="awards-subtitle"></p>
+    </header>
+
+    <section aria-label="Party awards">
+      <div id="awards-grid" class="awards-grid"></div>
+    </section>
+
+    <section class="roster-panel" aria-label="Final gift roster">
+      <div class="roster-head">
+        <h2>Who Goes Home With What</h2>
+        <span id="roster-summary" class="roster-summary"></span>
+      </div>
+      <div id="final-roster" class="final-roster"></div>
+    </section>
+
+    <div class="awards-actions">
+      <button id="btn-play-again" type="button" class="btn btn-crimson btn-lg">Play Again (Same Squad)</button>
+      <button id="btn-new-setup" type="button" class="btn btn-gold btn-lg">New Party Setup</button>
+    </div>
+  </main>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Mystery Draw Slot Machine Modal -->
+  <div id="modal-slot" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="slot-title">
+    <div class="modal modal-slot">
+      <div id="slot-title" class="slot-kicker">WHO'S NEXT?!</div>
+      <div class="slot-window">
+        <div id="slot-reel" class="slot-reel">???</div>
+      </div>
+      <div id="slot-result-note" class="slot-result-note"></div>
+      <div id="slot-actions" class="modal-actions hidden">
+        <button id="btn-slot-continue" type="button" class="btn btn-crimson btn-lg">Let's Go →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unwrap Gift Modal -->
+  <div id="modal-unwrap" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="unwrap-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="unwrap-title">Log the Unwrapped Gift</h2>
+        <button type="button" class="modal-close" data-close="modal-unwrap" aria-label="Close">×</button>
+      </div>
+      <p id="unwrap-player-prompt" class="modal-sub"></p>
+
+      <form id="unwrap-form" autocomplete="off">
+        <div class="gift-input-hero">
+          <div id="unwrap-emoji-preview" class="emoji-preview" title="Auto-matched emoji">🎁</div>
+          <div class="gift-input-wrap">
+            <label for="unwrap-name-input" class="field-label">What did they open?</label>
+            <input
+              id="unwrap-name-input"
+              type="text"
+              placeholder='e.g. "Bidet", "Shrek Crocs", "Mystery Tequila"'
+              maxlength="48"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Quick emoji override</div>
+          <div id="unwrap-emoji-strip" class="emoji-strip"></div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Slap a vibe tag on it (optional)</div>
+          <div id="unwrap-tag-strip" class="tag-strip"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close="modal-unwrap">Cancel</button>
+          <button id="btn-unwrap-confirm" type="submit" class="btn btn-crimson btn-lg">Put It On The Board</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Chaos Twist Modal -->
+  <div id="modal-chaos" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chaos-title">
+    <div class="modal modal-chaos">
+      <div class="chaos-badge">⚡ CHAOS ALERT</div>
+      <h2 id="chaos-title" class="chaos-title"></h2>
+      <p id="chaos-desc" class="chaos-desc"></p>
+      <div id="chaos-body" class="chaos-body"></div>
+      <div id="chaos-actions" class="modal-actions">
+        <button id="btn-chaos-skip" type="button" class="btn btn-ghost">Skip Twist</button>
+        <button id="btn-chaos-confirm" type="button" class="btn btn-gold btn-lg">Unleash It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Gift Modal -->
+  <div id="modal-edit" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="edit-title">Edit Gift</h2>
+        <button type="button" class="modal-close" data-close="modal-edit" aria-label="Close">×</button>
+      </div>
+      <form id="edit-form" autocomplete="off">
+        <div class="gift-input-hero">
+          <div id="edit-emoji-preview" class="emoji-preview">🎁</div>
+          <div class="gift-input-wrap">
+            <label for="edit-name-input" class="field-label">Gift name</label>
+            <input id="edit-name-input" type="text" maxlength="48" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Emoji</div>
+          <div id="edit-emoji-strip" class="emoji-strip"></div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Tags</div>
+          <div id="edit-tag-strip" class="tag-strip"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="edit-owner-select" class="field-label">Current owner</label>
+          <select id="edit-owner-select" class="field-select"></select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close="modal-edit">Cancel</button>
+          <button type="submit" class="btn btn-gold">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Latecomer Modal -->
+  <div id="modal-latecomer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="latecomer-title">
+    <div class="modal modal-compact">
+      <div class="modal-head">
+        <h2 id="latecomer-title">Add Latecomer</h2>
+        <button type="button" class="modal-close" data-close="modal-latecomer" aria-label="Close">×</button>
+      </div>
+      <p class="modal-sub">Drop your fashionably late friend straight into the mystery hat.</p>
+      <form id="latecomer-form" autocomplete="off">
+        <label for="latecomer-input" class="sr-only">Latecomer name</label>
+        <input id="latecomer-input" type="text" placeholder="Friend's name" maxlength="28" required />
+        <p id="latecomer-error" class="inline-error" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close="modal-latecomer">Cancel</button>
+          <button type="submit" class="btn btn-gold">Throw 'Em In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset / Setup Confirm Modal -->
+  <div id="modal-reset" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="modal modal-compact">
+      <div class="modal-head">
+        <h2 id="reset-title">Back to Setup?</h2>
+        <button type="button" class="modal-close" data-close="modal-reset" aria-label="Close">×</button>
+      </div>
+      <p class="modal-sub">Your current party is auto-saved, or you can wipe the slate clean and start fresh.</p>
+      <div class="modal-actions modal-actions-stack">
+        <button id="btn-reset-keep" type="button" class="btn btn-gold">Return to Setup (Keep Saved)</button>
+        <button id="btn-reset-restart" type="button" class="btn btn-ghost">Restart With Same Squad</button>
+        <button id="btn-reset-wipe" type="button" class="btn btn-crimson">Wipe Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
